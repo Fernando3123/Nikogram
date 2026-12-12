@@ -99,6 +99,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
+
 public class ChatUsersActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
     private static final int VIEW_TYPE_INNER_CHECK = 13;
@@ -2469,6 +2471,9 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                 final ArrayList<TLRPC.TL_contact> contactsArr = usersSectionsDict.get(section);
                 for (TLRPC.TL_contact contact : contactsArr) {
                     TLRPC.User user = getMessagesController().getUser(contact.user_id);
+                    if (user == null || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
+                        continue;
+                    }
                     participants.add(user);
                 }
             }
@@ -2489,6 +2494,9 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                 if (info != null && info.participants != null) {
                     for (int a = 0, size = info.participants.participants.size(); a < size; a++) {
                         TLRPC.ChatParticipant participant = info.participants.participants.get(a);
+                        if (MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, participant.user_id)) {
+                            continue;
+                        }
                         if (participant instanceof TLRPC.TL_chatParticipantCreator || participant instanceof TLRPC.TL_chatParticipantAdmin) {
                             participants.add(participant);
                         }
@@ -2504,6 +2512,9 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                             continue;
                         }
                         if (ignoredUsers != null && ignoredUsers.indexOfKey(participant.user_id) >= 0) {
+                            continue;
+                        }
+                        if (MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, participant.user_id)) {
                             continue;
                         }
                         if (selectType == SELECT_TYPE_ADMIN) {
@@ -2593,10 +2604,11 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                     objects.addAll(res.participants);
                     for (int a = 0, size = res.participants.size(); a < size; a++) {
                         TLRPC.ChannelParticipant participant = res.participants.get(a);
-                        if (participant.user_id == selfId) {
+                        long peerId = MessageObject.getPeerId(participant.peer);
+                        if (participant.user_id == selfId || (type != TYPE_BANNED && type != TYPE_KICKED && MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, peerId))) {
                             objects.remove(participant);
                         } else {
-                            map.put(MessageObject.getPeerId(participant.peer), participant);
+                            map.put(peerId, participant);
                         }
                     }
                     objectsCount += objects.size();

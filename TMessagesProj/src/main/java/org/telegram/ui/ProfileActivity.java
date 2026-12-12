@@ -364,6 +364,7 @@ import java.util.zip.ZipOutputStream;
 import tw.nekomimi.nekogram.BackButtonMenuRecent;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.SimpleTextViewSwitcher;
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
 import tw.nekomimi.nekogram.helpers.PopupHelper;
 import tw.nekomimi.nekogram.helpers.remote.ConfigHelper;
 import tw.nekomimi.nekogram.settings.NekoSettingsActivity;
@@ -11489,6 +11490,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final ArrayList<Integer> sortNum = new ArrayList<>();
             for (int a = 0; a < chatInfo.participants.participants.size(); a++) {
                 TLRPC.ChatParticipant participant = chatInfo.participants.participants.get(a);
+                if (MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, participant.user_id)) {
+                    sortNum.add(Integer.MIN_VALUE);
+                    continue;
+                }
                 TLRPC.User user = getMessagesController().getUser(participant.user_id);
                 if (user != null && user.status != null && (user.status.expires > currentTime || user.id == getUserConfig().getClientUserId()) && user.status.expires > 10000) {
                     onlineCount++;

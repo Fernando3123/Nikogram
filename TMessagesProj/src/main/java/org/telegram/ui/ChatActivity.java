@@ -25345,7 +25345,7 @@ public class ChatActivity extends BaseFragment implements
                             if (object == null && replaceObjects != null) {
                                 object = replaceObjects.get(mid);
                             }
-                            if (object != null && (!isTopic || getTopicId() == MessageObject.getTopicId(currentAccount, object.messageOwner, ChatObject.isForum(currentChat)))) {
+                            if (object != null && !MessageFilterHelper.shouldAbsolutelyBlockMessage(object) && (!isTopic || getTopicId() == MessageObject.getTopicId(currentAccount, object.messageOwner, ChatObject.isForum(currentChat)))) {
                                 pinnedMessageIds.add(mid);
                                 pinnedMessageObjects.put(mid, object);
                                 if (replaceObjects == null) {
@@ -25408,7 +25408,10 @@ public class ChatActivity extends BaseFragment implements
                     if (pin) {
                         for (int a = 0, N = arrayList.size(); a < N; a++) {
                             MessageObject message = arrayList.get(a);
-                            if (pinnedMessageObjects.containsKey(message.getId())) {
+                            if (MessageFilterHelper.shouldAbsolutelyBlockMessage(message)) {
+                                pinnedMessageIds.remove((Integer) message.getId());
+                                pinnedMessageObjects.remove(message.getId());
+                            } else if (pinnedMessageObjects.containsKey(message.getId())) {
                                 pinnedMessageObjects.put(message.getId(), message);
                             }
                             loadingPinnedMessages.remove(message.getId());
@@ -25796,11 +25799,26 @@ public class ChatActivity extends BaseFragment implements
                     pinnedMessageObjects = (HashMap<Integer, MessageObject>) args[2];
                 }
                 maxPinnedMessageId = pinnedMessageIds.size() > 0 ? pinnedMessageIds.get(pinnedMessageIds.size() - 1) : 0;
+                if (NekoConfig.absoluteBlock) {
+                    if (chatMode != MODE_PINNED) {
+                        pinnedMessageIds = new ArrayList<>(pinnedMessages);
+                        pinnedMessageObjects = new HashMap<>((HashMap<Integer, MessageObject>) args[2]);
+                    }
+                    for (int i = 0; i < pinnedMessageIds.size(); i++) {
+                        int messageId = pinnedMessageIds.get(i);
+                        MessageObject messageObject = pinnedMessageObjects.get(messageId);
+                        if (messageObject != null && MessageFilterHelper.shouldAbsolutelyBlockMessage(messageObject)) {
+                            pinnedMessageObjects.remove(messageId);
+                            pinnedMessageIds.remove(i);
+                            i--;
+                        }
+                    }
+                }
                 int fallbackId = pinnedMessageIds.isEmpty() ? 0 : pinnedMessageIds.get(0);
                 if (isTopic) {
                     int size = pinnedMessageIds.size();
                     for (int i = 0; i < pinnedMessageIds.size(); i++) {
-                        int messageId = pinnedMessages.get(i);
+                        int messageId = pinnedMessageIds.get(i);
                         MessageObject messageObject = pinnedMessageObjects.get(messageId);
                         if (messageObject == null) {
                             pinnedMessageIds.remove(i);
@@ -30438,8 +30456,40 @@ public class ChatActivity extends BaseFragment implements
             pinned_msg_id = 0;
         }
         if (pinnedMessageObject != null && MessageFilterHelper.shouldAbsolutelyBlockMessage(pinnedMessageObject)) {
-            pinnedMessageObject = null;
-            pinned_msg_id = 0;
+            MessageObject replacement = null;
+            int replacementId = 0;
+            int currentIndex = pinnedMessageIds.indexOf(pinned_msg_id);
+            for (int i = Math.max(0, currentIndex + 1); i < pinnedMessageIds.size(); i++) {
+                int candidateId = pinnedMessageIds.get(i);
+                MessageObject candidate = pinnedMessageObjects.get(candidateId);
+                if (candidate == null) {
+                    candidate = messagesDict[0].get(candidateId);
+                }
+                if (candidate != null && !MessageFilterHelper.shouldAbsolutelyBlockMessage(candidate)) {
+                    replacement = candidate;
+                    replacementId = candidateId;
+                    break;
+                }
+            }
+            if (replacement == null) {
+                for (int i = 0; i < currentIndex && i < pinnedMessageIds.size(); i++) {
+                    int candidateId = pinnedMessageIds.get(i);
+                    MessageObject candidate = pinnedMessageObjects.get(candidateId);
+                    if (candidate == null) {
+                        candidate = messagesDict[0].get(candidateId);
+                    }
+                    if (candidate != null && !MessageFilterHelper.shouldAbsolutelyBlockMessage(candidate)) {
+                        replacement = candidate;
+                        replacementId = candidateId;
+                        break;
+                    }
+                }
+            }
+            pinnedMessageObject = replacement;
+            pinned_msg_id = replacementId;
+            if (replacementId != 0) {
+                currentPinnedMessageId = replacementId;
+            }
         }
         TL_keyboard.KeyboardInlineButton botButton = pinnedButton(pinnedMessageObject);
         String callLink = callLink(pinnedMessageObject);

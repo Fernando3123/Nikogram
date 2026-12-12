@@ -4550,6 +4550,9 @@ public class MediaDataController extends BaseController {
                 for (int a = 0; a < res.messages.size(); a++) {
                     TLRPC.Message message = res.messages.get(a);
                     MessageObject messageObject = new MessageObject(currentAccount, message, usersDict, true, false);
+                    if (MessageFilterHelper.shouldAbsolutelyBlockMessage(messageObject)) {
+                        continue;
+                    }
                     messageObject.createStrippedThumb();
                     objects.add(messageObject);
                 }
