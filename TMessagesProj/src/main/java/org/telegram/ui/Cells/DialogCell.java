@@ -914,6 +914,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void setDialog(long dialog_id, MessageObject messageObject, int date, boolean useMe, boolean animated) {
+        if (messageObject != null && MessageFilterHelper.shouldAbsolutelyBlockMessage(messageObject)) {
+            messageObject = null;
+        }
         if (currentDialogId != dialog_id) {
             lastStatusDrawableParams = -1;
         }
@@ -938,6 +941,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void setDialog(long dialog_id, MessageObject messageObject, ArrayList<MessageObject> groupMessageObject, int date, boolean useMe, boolean animated) {
+        if (messageObject != null && MessageFilterHelper.shouldAbsolutelyBlockMessage(messageObject)) {
+            messageObject = null;
+            groupMessageObject = null;
+        }
         if (currentDialogId != dialog_id) {
             lastStatusDrawableParams = -1;
         }
@@ -3298,10 +3305,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (dialogs != null && !dialogs.isEmpty()) {
             for (int a = 0, N = dialogs.size(); a < N; a++) {
                 TLRPC.Dialog dialog = dialogs.get(a);
+                if (dialog == null || dialog instanceof TLRPC.TL_dialogFolder || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, dialog.id)) {
+                    continue;
+                }
                 LongSparseArray<ArrayList<MessageObject>> dialogMessage = MessagesController.getInstance(currentAccount).dialogMessage;
                 if (dialogMessage != null) {
                     ArrayList<MessageObject> groupMessages = dialogMessage.get(dialog.id);
                     MessageObject object = groupMessages != null && !groupMessages.isEmpty() ? groupMessages.get(0) : null;
+                    if (object != null && MessageFilterHelper.shouldAbsolutelyBlockMessage(object)) {
+                        object = null;
+                    }
                     if (object != null && (maxMessage == null || object.messageOwner.date > maxMessage.messageOwner.date)) {
                         maxMessage = object;
                     }
@@ -3368,6 +3381,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         clearingDialog = MessagesController.getInstance(currentAccount).isClearingDialog(dialog.id);
                         groupMessages = MessagesController.getInstance(currentAccount).dialogMessage.get(dialog.id);
                         message = groupMessages != null && groupMessages.size() > 0 ? groupMessages.get(0) : null;
+                        if (message != null && MessageFilterHelper.shouldAbsolutelyBlockMessage(message)) {
+                            message = null;
+                            groupMessages = null;
+                        }
                         lastUnreadState = message != null && message.isUnread();
                         TLRPC.Chat localChat = MessagesController.getInstance(currentAccount).getChat(-dialog.id);
                         boolean isForumCell = localChat != null && localChat.forum && !isTopic;

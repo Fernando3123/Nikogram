@@ -19,6 +19,7 @@ import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -53,6 +54,7 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity {
     private final int reducedColorsRow = rowId++;
 
     private final int ignoreBlockedRow = rowId++;
+    private final int absoluteBlockRow = rowId++;
     private final int quickForwardRow = rowId++;
     private final int hideKeyboardOnChatScrollRow = rowId++;
     private final int tryToOpenAllLinksInIVRow = rowId++;
@@ -110,6 +112,7 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity {
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.Chat)));
         items.add(UItem.asCheck(ignoreBlockedRow, LocaleController.getString(R.string.IgnoreBlocked), LocaleController.getString(R.string.IgnoreBlockedAbout)).slug("ignoreBlocked").setChecked(NekoConfig.ignoreBlocked));
+        items.add(UItem.asCheck(absoluteBlockRow, LocaleController.getString(R.string.AbsoluteBlock), LocaleController.getString(R.string.AbsoluteBlockAbout)).slug("absoluteBlock").setChecked(NekoConfig.absoluteBlock));
         items.add(UItem.asCheck(quickForwardRow, LocaleController.getString(R.string.QuickForward)).slug("quickForward").setChecked(NekoConfig.quickForward));
         items.add(UItem.asCheck(hideKeyboardOnChatScrollRow, LocaleController.getString(R.string.HideKeyboardOnChatScroll)).slug("hideKeyboardOnChatScroll").setChecked(NekoConfig.hideKeyboardOnChatScroll));
         items.add(UItem.asCheck(tryToOpenAllLinksInIVRow, LocaleController.getString(R.string.OpenAllLinksInInstantView)).slug("tryToOpenAllLinksInIV").setChecked(NekoConfig.tryToOpenAllLinksInIV));
@@ -183,6 +186,15 @@ public class NekoChatSettingsActivity extends BaseNekoSettingsActivity {
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(NekoConfig.ignoreBlocked);
             }
+        } else if (id == absoluteBlockRow) {
+            NekoConfig.toggleAbsoluteBlock();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(NekoConfig.absoluteBlock);
+            }
+            if (NekoConfig.absoluteBlock) {
+                getMessagesController().getBlockedPeers(true);
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
         } else if (id == hideKeyboardOnChatScrollRow) {
             NekoConfig.toggleHideKeyboardOnChatScroll();
             if (view instanceof TextCheckCell) {

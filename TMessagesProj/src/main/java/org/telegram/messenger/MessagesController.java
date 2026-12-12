@@ -6854,6 +6854,9 @@ public class MessagesController extends BaseController implements NotificationCe
             totalBlockedCount++;
         }
         getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
+        if (NekoConfig.absoluteBlock) {
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        }
         TLRPC.TL_contacts_block req = new TLRPC.TL_contacts_block();
         if (user != null) {
             req.id = getInputPeer(user);
@@ -7043,6 +7046,9 @@ public class MessagesController extends BaseController implements NotificationCe
             req.id = getInputPeer(chat);
         }
         getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
+        if (NekoConfig.absoluteBlock) {
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        }
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (callback != null) {
                 callback.run();
@@ -7075,6 +7081,12 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 loadingBlockedPeers = false;
                 getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
+                if (NekoConfig.absoluteBlock) {
+                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                    if (!blockedEndReached) {
+                        getBlockedPeers(false);
+                    }
+                }
             }
         }));
     }
@@ -17428,6 +17440,9 @@ public class MessagesController extends BaseController implements NotificationCe
                         blockePeers.delete(id);
                     }
                     getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
+                    if (NekoConfig.absoluteBlock) {
+                        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                    }
                     getStoriesController().updateBlockUser(id, finalUpdate.blocked_my_stories_from, false);
                 }));
             } else if (baseUpdate instanceof TL_update.TL_updateServiceNotification) {

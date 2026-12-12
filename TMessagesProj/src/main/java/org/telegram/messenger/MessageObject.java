@@ -4038,6 +4038,9 @@ public class MessageObject {
     }
 
     public boolean hasValidReplyMessageObject() {
+        if (MessageFilterHelper.shouldHideReplyPreview(this)) {
+            return false;
+        }
         if (messageOwner != null && messageOwner.reply_to != null && messageOwner.reply_to.forum_topic && messageOwner.reply_to.reply_to_msg_id == messageOwner.reply_to.reply_to_top_id) {
             return false;
         }
@@ -12000,6 +12003,9 @@ public class MessageObject {
     }
 
     public boolean isReply() {
+        if (MessageFilterHelper.shouldHideReplyPreview(this)) {
+            return false;
+        }
         return !(replyMessageObject != null && replyMessageObject.messageOwner instanceof TLRPC.TL_messageEmpty) && messageOwner.reply_to != null && (messageOwner.reply_to.reply_to_msg_id != 0 || messageOwner.reply_to.reply_to_random_id != 0) && (messageOwner.flags & TLRPC.MESSAGE_FLAG_REPLY) != 0;
     }
 

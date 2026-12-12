@@ -288,6 +288,7 @@ import tw.nekomimi.nekogram.forward.ForwardContext;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.forward.SendItemOptions;
 import tw.nekomimi.nekogram.helpers.AccountsHelper;
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
 import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
@@ -11267,6 +11268,29 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
+        ArrayList<TLRPC.Dialog> dialogs = getDialogsArrayInternal(currentAccount, dialogsType, folderId, frozen);
+        if (!NekoConfig.absoluteBlock || dialogsType == DIALOGS_TYPE_BLOCK || dialogs.isEmpty()) {
+            return dialogs;
+        }
+        ArrayList<TLRPC.Dialog> filtered = null;
+        for (int a = 0, N = dialogs.size(); a < N; a++) {
+            TLRPC.Dialog dialog = dialogs.get(a);
+            if (dialog != null && !(dialog instanceof TLRPC.TL_dialogFolder) && !(dialog instanceof DialogsHeader) && dialog.id != 0 && MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, dialog.id)) {
+                if (filtered == null) {
+                    filtered = new ArrayList<>(N);
+                    for (int b = 0; b < a; b++) {
+                        filtered.add(dialogs.get(b));
+                    }
+                }
+            } else if (filtered != null) {
+                filtered.add(dialog);
+            }
+        }
+        return filtered != null ? filtered : dialogs;
+    }
+
+    @NonNull
+    private ArrayList<TLRPC.Dialog> getDialogsArrayInternal(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         if (frozen && frozenDialogsList != null) {
             return frozenDialogsList;
         }

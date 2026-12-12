@@ -359,6 +359,7 @@ import tw.nekomimi.nekogram.forward.ForwardItem;
 import tw.nekomimi.nekogram.forward.ForwardPopupWrapper;
 import tw.nekomimi.nekogram.MessageDetailsActivity;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.helpers.QrHelper;
 import tw.nekomimi.nekogram.helpers.EmojiHelper;
@@ -22344,7 +22345,19 @@ public class ChatActivity extends BaseFragment implements
         if (postponedScroll) {
             postponedScrollToLastMessageQueryIndex = 0;
         }
-        ArrayList<MessageObject> messArr = (ArrayList<MessageObject>) args[2];
+        ArrayList<MessageObject> rawMessArr = (ArrayList<MessageObject>) args[2];
+        final int rawMessArrSize = rawMessArr != null ? rawMessArr.size() : 0;
+        ArrayList<MessageObject> messArr = rawMessArr;
+        if (NekoConfig.absoluteBlock && rawMessArr != null && !rawMessArr.isEmpty()) {
+            ArrayList<MessageObject> filtered = new ArrayList<>(rawMessArrSize);
+            for (int a = 0; a < rawMessArrSize; a++) {
+                MessageObject m = rawMessArr.get(a);
+                if (!MessageFilterHelper.shouldAbsolutelyBlockMessage(m)) {
+                    filtered.add(m);
+                }
+            }
+            messArr = filtered;
+        }
         layOutWidgetsForSideMenu(messArr);
 
         boolean universalNotify = false;
@@ -22521,7 +22534,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (postponedScroll) {
-            if (load_type == 0 && isCache && messArr.size() < count) {
+            if (load_type == 0 && isCache && rawMessArrSize < count) {
                 postponedScrollToLastMessageQueryIndex = lastLoadIndex;
                 waitingForLoad.add(lastLoadIndex);
                 getMessagesController().loadMessages(dialog_id, mergeDialogId, false, count, 0, 0, false, 0, classGuid, 0, 0, chatMode, threadMessageId, replyMaxReadId, lastLoadIndex++, isTopic);
@@ -22655,7 +22668,7 @@ public class ChatActivity extends BaseFragment implements
             hideForwardEndReached = true;
         }
 
-        if (loadsCount == 1 && messArr.size() > 20) {
+        if (loadsCount == 1 && rawMessArrSize > 20) {
             loadsCount++;
         }
         boolean isFirstLoading = firstLoading;
@@ -22828,6 +22841,40 @@ public class ChatActivity extends BaseFragment implements
                 break;
             } else if (a < 2 && action instanceof TLRPC.TL_messageActionChatEditPhoto) {
                 dropPhotoAction = action;
+            }
+        }
+        if (rawMessArr != null && rawMessArrSize > messArr.size()) {
+            for (int a = 0; a < rawMessArrSize; a++) {
+                MessageObject skippedObj = rawMessArr.get(a);
+                if (!MessageFilterHelper.shouldAbsolutelyBlockMessage(skippedObj)) {
+                    continue;
+                }
+                int skippedId = skippedObj.getId();
+                if (messagesDict[loadIndex].indexOfKey(skippedId) >= 0 || skippedObj.messageOwner instanceof TLRPC.TL_messageEmpty) {
+                    continue;
+                }
+                if (loadIndex == 0 && ChatObject.isChannel(currentChat) && skippedId == 1) {
+                    endReached[loadIndex] = true;
+                    cacheEndReached[loadIndex] = true;
+                }
+                if (!MessageObject.isEphemeralMessageId(skippedId)) {
+                    if (skippedId > 0) {
+                        maxMessageId[loadIndex] = Math.min(skippedId, maxMessageId[loadIndex]);
+                        minMessageId[loadIndex] = Math.max(skippedId, minMessageId[loadIndex]);
+                    } else if (currentEncryptedChat != null) {
+                        maxMessageId[loadIndex] = Math.max(skippedId, maxMessageId[loadIndex]);
+                        minMessageId[loadIndex] = Math.min(skippedId, minMessageId[loadIndex]);
+                    }
+                }
+                if (skippedObj.messageOwner.date != 0) {
+                    maxDate[loadIndex] = Math.max(maxDate[loadIndex], skippedObj.messageOwner.date);
+                    if (minDate[loadIndex] == 0 || skippedObj.messageOwner.date < minDate[loadIndex]) {
+                        minDate[loadIndex] = skippedObj.messageOwner.date;
+                    }
+                }
+                if (!chatWasReset && skippedId != 0 && skippedId == last_message_id) {
+                    forwardEndReached[loadIndex] = true;
+                }
             }
         }
         for (int a = 0; a < messArr.size(); a++) {
@@ -23222,7 +23269,7 @@ public class ChatActivity extends BaseFragment implements
 
         final boolean waitForMoreMessages = isCache && load_type != 1 && messages.isEmpty() && !endReached[0] && mergeDialogId == 0 && currentEncryptedChat == null && !chatAdapter.isFiltered;
         if (load_type == 1) {
-            if (!chatWasReset && messArr.size() != count && (!isCache || currentEncryptedChat != null || forwardEndReached[loadIndex])) {
+            if (!chatWasReset && rawMessArrSize != count && (!isCache || currentEncryptedChat != null || forwardEndReached[loadIndex])) {
                 forwardEndReached[loadIndex] = true;
                 if (loadIndex != 1) {
                     first_unread_id = 0;
@@ -23263,7 +23310,7 @@ public class ChatActivity extends BaseFragment implements
             }
             loadingForward = false;
         } else {
-            if (messArr.size() < count && load_type != 3 && load_type != 4) {
+            if (rawMessArrSize < count && load_type != 3 && load_type != 4) {
                 if (isCache) {
                     if (currentEncryptedChat != null || loadIndex == 1 && mergeDialogId != 0 && isEnd) {
                         endReached[loadIndex] = true;
@@ -23271,7 +23318,7 @@ public class ChatActivity extends BaseFragment implements
                     if (load_type != 2) {
                         cacheEndReached[loadIndex] = true;
                     }
-                } else if (load_type != 2 || messArr.size() == 0 && messages.isEmpty()) {
+                } else if (load_type != 2 || rawMessArrSize == 0 && messages.isEmpty()) {
                     endReached[loadIndex] = true;
                 }
             }
@@ -27194,6 +27241,19 @@ public class ChatActivity extends BaseFragment implements
         processNewMessages(arr, true);
     }
     private void processNewMessages(ArrayList<MessageObject> arr, final boolean animatedFromBottom) {
+        if (NekoConfig.absoluteBlock && arr != null && !arr.isEmpty()) {
+            ArrayList<MessageObject> filtered = new ArrayList<>(arr.size());
+            for (int a = 0, N = arr.size(); a < N; a++) {
+                MessageObject m = arr.get(a);
+                if (!MessageFilterHelper.shouldAbsolutelyBlockMessage(m)) {
+                    filtered.add(m);
+                }
+            }
+            if (filtered.isEmpty()) {
+                return;
+            }
+            arr = filtered;
+        }
         FileLog.d("processNewMessages " + arr.size() + " messages");
         layOutWidgetsForSideMenu(arr);
 
@@ -30374,6 +30434,10 @@ public class ChatActivity extends BaseFragment implements
             }
             pinned_msg_id = currentPinnedMessageId;
         } else {
+            pinnedMessageObject = null;
+            pinned_msg_id = 0;
+        }
+        if (pinnedMessageObject != null && MessageFilterHelper.shouldAbsolutelyBlockMessage(pinnedMessageObject)) {
             pinnedMessageObject = null;
             pinned_msg_id = 0;
         }

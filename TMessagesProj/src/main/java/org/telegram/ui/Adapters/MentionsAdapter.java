@@ -83,6 +83,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 
 import tw.nekomimi.nekogram.helpers.InlineBotHelper;
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
 
 public class MentionsAdapter extends RecyclerListView.SelectionAdapter implements NotificationCenter.NotificationCenterDelegate {
 
@@ -566,7 +567,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     private void processFoundUser(TLRPC.User user) {
         contextUsernameReqid = 0;
         locationProvider.stop();
-        if (user != null && user.bot && user.bot_inline_placeholder != null) {
+        if (user != null && user.bot && user.bot_inline_placeholder != null && !MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
             foundContextBot = user;
             if (user != null && user.id != searchResultBotContextSwitchUserId) {
                 searchResultBotContextSwitch = null;
@@ -1293,7 +1294,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                 int count = 0;
                 for (int a = 0; a < inlineBots.size(); a++) {
                     TLRPC.User user = messagesController.getUser(inlineBots.get(a).peer.user_id);
-                    if (user == null) {
+                    if (user == null || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
                         continue;
                     }
                     String username = UserObject.getPublicUsername(user);
@@ -1356,7 +1357,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                             continue;
                         }
                         TLRPC.User user = messagesController.getUser(chatParticipant.user_id);
-                        if (user == null || UserObject.isUserSelf(user) || newResultsHashMap.indexOfKey(user.id) >= 0) {
+                        if (user == null || UserObject.isUserSelf(user) || newResultsHashMap.indexOfKey(user.id) >= 0 || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
                             continue;
                         }
                         if (usernameString.length() == 0) {
@@ -1391,7 +1392,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                     long id = dialogs.get(a).id;
                     if (id > 0) {
                         TLRPC.User user = messagesController.getUser(dialogs.get(a).id);
-                        if (user == null || UserObject.isUserSelf(user) || newResultsHashMap.indexOfKey(user.id) >= 0) {
+                        if (user == null || UserObject.isUserSelf(user) || newResultsHashMap.indexOfKey(user.id) >= 0 || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
                             continue;
                         }
                         if (usernameString.length() == 0) {
@@ -1523,6 +1524,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                                                 TLRPC.User user = messagesController.getUser(peerId);
                                                 if (user == null) {
                                                     return;
+                                                }
+                                                if (MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
+                                                    continue;
                                                 }
                                                 searchResultUsernames.add(user);
                                             } else {

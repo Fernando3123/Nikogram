@@ -37,6 +37,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
+
 public class SearchAdapterHelper {
 
     public static class HashtagObject {
@@ -160,7 +163,7 @@ public class SearchAdapterHelper {
                         for (int a = 0, N = res.participants.size(); a < N; a++) {
                             TLRPC.ChannelParticipant participant = res.participants.get(a);
                             long peerId = MessageObject.getPeerId(participant.peer);
-                            if (!allowSelf && peerId == currentUserId) {
+                            if (!allowSelf && peerId == currentUserId || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, peerId)) {
                                 groupSearch.remove(participant);
                                 continue;
                             }
@@ -177,7 +180,7 @@ public class SearchAdapterHelper {
             hasChanged = true;
         }
         if (allowUsername) {
-            if (query.length() > 0) {
+            if (query.length() > 0 && !(NekoConfig.disableGlobalSearch && allResultsAreGlobal)) {
                 TLRPC.TL_contacts_search req = new TLRPC.TL_contacts_search();
                 req.q = query;
                 req.limit = 20;
@@ -202,6 +205,9 @@ public class SearchAdapterHelper {
                                 usersMap.put(user.id, user);
                             }
                             for (int b = 0; b < 2; b++) {
+                                if (b == 1 && NekoConfig.disableGlobalSearch) {
+                                    continue;
+                                }
                                 ArrayList<TLRPC.Peer> arrayList;
                                 if (b == 0) {
                                     if (!allResultsAreGlobal) {
@@ -229,7 +235,7 @@ public class SearchAdapterHelper {
                                         globalSearch.add(chat);
                                         globalSearchMap.put(-chat.id, chat);
                                     } else if (user != null) {
-                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || !allowGlobalResults && b == 1 && !user.contact || !filter(user)) {
+                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || !allowGlobalResults && b == 1 && !user.contact || !filter(user) || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
                                             continue;
                                         }
                                         globalSearch.add(user);
@@ -256,7 +262,7 @@ public class SearchAdapterHelper {
                                         localServerSearch.add(chat);
                                         globalSearchMap.put(-chat.id, chat);
                                     } else if (user != null) {
-                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || user.id == exceptDialogId || !filter(user)) {
+                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || user.id == exceptDialogId || !filter(user) || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
                                             continue;
                                         }
                                         localServerSearch.add(user);
@@ -272,7 +278,7 @@ public class SearchAdapterHelper {
                 globalSearch.clear();
                 globalSearchMap.clear();
                 localServerSearch.clear();
-                hasChanged = false;
+                hasChanged = NekoConfig.disableGlobalSearch && allResultsAreGlobal && query.length() > 0;
             }
         }
         if (!canAddGroupsOnly && phoneNumbers && query.startsWith("+") && query.length() > 3) {
@@ -284,7 +290,7 @@ public class SearchAdapterHelper {
             for (int a = 0, N = arrayList.size(); a < N; a++) {
                 TLRPC.TL_contact contact = arrayList.get(a);
                 TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(contact.user_id);
-                if (user == null) {
+                if (user == null || MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
                     continue;
                 }
                 if (user.phone != null && user.phone.startsWith(phone)) {

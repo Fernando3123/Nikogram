@@ -3740,6 +3740,9 @@ public class MediaDataController extends BaseController {
         HashSet<Integer> messageIds = new HashSet<>();
         for (int i = 0; i < searchServerResultMessages.size(); ++i) {
             MessageObject m = searchServerResultMessages.get(i);
+            if (MessageFilterHelper.shouldAbsolutelyBlockMessage(m)) {
+                continue;
+            }
             if ((!m.hasValidGroupId() || m.isPrimaryGroupMessage) && !messageIds.contains(m.getId())) {
                 MessageObject prev = null;
                 for (int j = 0; j < previousSearchResultMessages.size(); ++j) {
@@ -3760,6 +3763,9 @@ public class MediaDataController extends BaseController {
         }
         for (int i = 0; i < searchLocalResultMessages.size(); ++i) {
             MessageObject m = searchLocalResultMessages.get(i);
+            if (MessageFilterHelper.shouldAbsolutelyBlockMessage(m)) {
+                continue;
+            }
             if (!messageIds.contains(m.getId())) {
                 MessageObject prev = null;
                 for (int j = 0; j < previousSearchResultMessages.size(); ++j) {
@@ -3867,6 +3873,19 @@ public class MediaDataController extends BaseController {
         if (mergeReqId != 0) {
             getConnectionsManager().cancelRequest(mergeReqId, true);
             mergeReqId = 0;
+        }
+        if (user != null && MessageFilterHelper.isAbsolutelyBlockedUser(currentAccount, user.id)) {
+            loadingMoreSearchMessages = false;
+            lastReturnedNum = 0;
+            messagesSearchEndReached[0] = messagesSearchEndReached[1] = true;
+            messagesSearchCount[0] = messagesSearchCount[1] = 0;
+            searchResultMessages.clear();
+            searchLocalResultMessages.clear();
+            searchServerResultMessages.clear();
+            searchServerResultMessagesMap[0].clear();
+            searchServerResultMessagesMap[1].clear();
+            getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, 0, 0, 0L, 0, 0, jumpToMessage);
+            return;
         }
         if (query == null) {
             if (searchResultMessages.isEmpty()) {
@@ -4105,8 +4124,11 @@ public class MediaDataController extends BaseController {
                             boolean added = false;
                             int N = Math.min(res.messages.size(), req.limit - 1);
                             for (int a = 0; a < N; a++) {
-                                added = true;
                                 MessageObject messageObject = messageObjects.get(a);
+                                if (MessageFilterHelper.shouldAbsolutelyBlockMessage(messageObject)) {
+                                    continue;
+                                }
+                                added = true;
                                 searchServerResultMessages.add(messageObject);
                                 searchServerResultMessagesMap[queryWithDialogFinal == dialogId ? 0 : 1].put(messageObject.getId(), messageObject);
                             }

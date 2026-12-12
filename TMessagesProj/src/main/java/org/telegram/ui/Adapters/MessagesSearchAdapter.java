@@ -59,6 +59,8 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
 
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 
@@ -161,6 +163,9 @@ public class MessagesSearchAdapter extends RecyclerListView.SelectionAdapter imp
         ArrayList<MessageObject> searchResults = searchType == 0 ? MediaDataController.getInstance(currentAccount).getFoundMessageObjects() : HashtagSearchController.getInstance(currentAccount).getMessages(searchType);
         for (int i = 0; i < searchResults.size(); ++i) {
             MessageObject m = searchResults.get(i);
+            if (MessageFilterHelper.shouldAbsolutelyBlockMessage(m)) {
+                continue;
+            }
             if ((!m.hasValidGroupId() || m.isPrimaryGroupMessage) && !messageIds.contains(m.getId())) {
                 searchResultMessages.add(m);
                 messageIds.add(m.getId());

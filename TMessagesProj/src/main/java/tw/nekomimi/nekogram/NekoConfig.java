@@ -78,6 +78,7 @@ public class NekoConfig {
 
     public static float stickerSize = 14.0f;
 
+    public static boolean absoluteBlock = false;
     public static boolean accentAsNotificationColor = false;
     public static boolean askBeforeCall = true;
     public static boolean autoInlineBot = false;
@@ -85,6 +86,7 @@ public class NekoConfig {
     public static boolean autoTranslate = true;
     public static boolean bottomFilterTabs = false;
     public static boolean confirmAVMessage = false;
+    public static boolean disableGlobalSearch = false;
     public static boolean disableGreetingSticker = false;
     public static boolean disableInstantCamera = false;
     public static boolean disableJumpToNextChannel = false;
@@ -185,6 +187,7 @@ public class NekoConfig {
             transcribeProvider = preferences.getInt("transcribeProvider", TRANSCRIBE_PREMIUM);
             transType = preferences.getInt("transType", TRANS_TYPE_NEKO);
             stickerSize = preferences.getFloat("stickerSize", 14.0f);
+            absoluteBlock = preferences.getBoolean("absoluteBlock", false);
             accentAsNotificationColor = preferences.getBoolean("accentAsNotificationColor", false);
             askBeforeCall = preferences.getBoolean("askBeforeCall", true);
             autoInlineBot = preferences.getBoolean("autoInlineBot", false);
@@ -192,6 +195,7 @@ public class NekoConfig {
             autoTranslate = preferences.getBoolean("autoTranslate", true);
             bottomFilterTabs = preferences.getBoolean("bottomFilterTabs", false);
             confirmAVMessage = preferences.getBoolean("confirmAVMessage", false);
+            disableGlobalSearch = preferences.getBoolean("disableGlobalSearch", false);
             disableGreetingSticker = preferences.getBoolean("disableGreetingSticker", false);
             disableInstantCamera = preferences.getBoolean("disableInstantCamera", false);
             disableJumpToNextChannel = preferences.getBoolean("disableJumpToNextChannel", false);
@@ -301,6 +305,9 @@ public class NekoConfig {
         if (preferences.contains("stickerSize")) {
             object.addProperty("stickerSize", preferences.getFloat("stickerSize", 14.0f));
         }
+        if (preferences.contains("absoluteBlock")) {
+            object.addProperty("absoluteBlock", preferences.getBoolean("absoluteBlock", false));
+        }
         if (preferences.contains("accentAsNotificationColor")) {
             object.addProperty("accentAsNotificationColor", preferences.getBoolean("accentAsNotificationColor", false));
         }
@@ -321,6 +328,9 @@ public class NekoConfig {
         }
         if (preferences.contains("confirmAVMessage")) {
             object.addProperty("confirmAVMessage", preferences.getBoolean("confirmAVMessage", false));
+        }
+        if (preferences.contains("disableGlobalSearch")) {
+            object.addProperty("disableGlobalSearch", preferences.getBoolean("disableGlobalSearch", false));
         }
         if (preferences.contains("disableGreetingSticker")) {
             object.addProperty("disableGreetingSticker", preferences.getBoolean("disableGreetingSticker", false));
@@ -561,6 +571,9 @@ public class NekoConfig {
         if (object.has("stickerSize")) {
             editor.putFloat("stickerSize", object.get("stickerSize").getAsFloat());
         }
+        if (object.has("absoluteBlock")) {
+            editor.putBoolean("absoluteBlock", object.get("absoluteBlock").getAsBoolean());
+        }
         if (object.has("accentAsNotificationColor")) {
             editor.putBoolean("accentAsNotificationColor", object.get("accentAsNotificationColor").getAsBoolean());
         }
@@ -581,6 +594,9 @@ public class NekoConfig {
         }
         if (object.has("confirmAVMessage")) {
             editor.putBoolean("confirmAVMessage", object.get("confirmAVMessage").getAsBoolean());
+        }
+        if (object.has("disableGlobalSearch")) {
+            editor.putBoolean("disableGlobalSearch", object.get("disableGlobalSearch").getAsBoolean());
         }
         if (object.has("disableGreetingSticker")) {
             editor.putBoolean("disableGreetingSticker", object.get("disableGreetingSticker").getAsBoolean());
@@ -838,6 +854,11 @@ public class NekoConfig {
         preferences.edit().putFloat("stickerSize", value).apply();
     }
 
+    public static void toggleAbsoluteBlock() {
+        absoluteBlock = !absoluteBlock;
+        preferences.edit().putBoolean("absoluteBlock", absoluteBlock).apply();
+    }
+
     public static void toggleAccentAsNotificationColor() {
         accentAsNotificationColor = !accentAsNotificationColor;
         preferences.edit().putBoolean("accentAsNotificationColor", accentAsNotificationColor).apply();
@@ -871,6 +892,11 @@ public class NekoConfig {
     public static void toggleConfirmAVMessage() {
         confirmAVMessage = !confirmAVMessage;
         preferences.edit().putBoolean("confirmAVMessage", confirmAVMessage).apply();
+    }
+
+    public static void toggleDisableGlobalSearch() {
+        disableGlobalSearch = !disableGlobalSearch;
+        preferences.edit().putBoolean("disableGlobalSearch", disableGlobalSearch).apply();
     }
 
     public static void toggleDisableGreetingSticker() {

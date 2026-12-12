@@ -34,6 +34,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.MessageFilterHelper;
+
 public class DialogsChannelsAdapter extends UniversalAdapter {
 
     private final Context context;
@@ -194,58 +197,69 @@ public class DialogsChannelsAdapter extends UniversalAdapter {
     private int searchChannelsId;
     public String query;
     private void searchMessages(boolean next) {
-        loadingMessages = true;
-        final int searchId = ++searchChannelsId;
-        TLRPC.TL_messages_searchGlobal req = new TLRPC.TL_messages_searchGlobal();
-        req.broadcasts_only = true;
-        if (folderId != 0) {
-            req.flags |= 1;
-            req.folder_id = folderId;
-        }
-        req.q = this.query;
-        req.limit = 25;
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
-        if (next && !messages.isEmpty()) {
-            MessageObject lastMessage = messages.get(messages.size() - 1);
-            req.offset_rate = nextRate;
-            req.offset_id = lastMessage.getId();
-            if (lastMessage.messageOwner.peer_id == null) {
-                req.offset_peer = new TLRPC.TL_inputPeerEmpty();
-            } else {
-                req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(lastMessage.messageOwner.peer_id);
-            }
+        if (NekoConfig.disableGlobalSearch) {
+            loadingMessages = false;
+            messages.clear();
+            hasMore = false;
+            allCount = 0;
+            update(true);
         } else {
-            req.offset_rate = 0;
-            req.offset_id = 0;
-            req.offset_peer = new TLRPC.TL_inputPeerEmpty();
-        }
-        AndroidUtilities.runOnUIThread(() -> {
-            if (searchId != searchChannelsId || !TextUtils.equals(req.q, this.query)) return;
-            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+            loadingMessages = true;
+            final int searchId = ++searchChannelsId;
+            TLRPC.TL_messages_searchGlobal req = new TLRPC.TL_messages_searchGlobal();
+            req.broadcasts_only = true;
+            if (folderId != 0) {
+                req.flags |= 1;
+                req.folder_id = folderId;
+            }
+            req.q = this.query;
+            req.limit = 25;
+            req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+            if (next && !messages.isEmpty()) {
+                MessageObject lastMessage = messages.get(messages.size() - 1);
+                req.offset_rate = nextRate;
+                req.offset_id = lastMessage.getId();
+                if (lastMessage.messageOwner.peer_id == null) {
+                    req.offset_peer = new TLRPC.TL_inputPeerEmpty();
+                } else {
+                    req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(lastMessage.messageOwner.peer_id);
+                }
+            } else {
+                req.offset_rate = 0;
+                req.offset_id = 0;
+                req.offset_peer = new TLRPC.TL_inputPeerEmpty();
+            }
+            AndroidUtilities.runOnUIThread(() -> {
                 if (searchId != searchChannelsId || !TextUtils.equals(req.q, this.query)) return;
-                loadingMessages = false;
-                if (!next) {
-                    messages.clear();
-                }
-                if (res instanceof TLRPC.messages_Messages) {
-                    TLRPC.messages_Messages response = (TLRPC.messages_Messages) res;
-                    MessagesStorage.getInstance(currentAccount).putUsersAndChats(response.users, response.chats, true, true);
-                    MessagesController.getInstance(currentAccount).putUsers(response.users, false);
-                    MessagesController.getInstance(currentAccount).putChats(response.chats, false);
-
-                    for (TLRPC.Message message : response.messages) {
-                        MessageObject messageObject = new MessageObject(currentAccount, message, false, true);
-                        messageObject.setQuery(query);
-                        messages.add(messageObject);
+                ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (searchId != searchChannelsId || !TextUtils.equals(req.q, this.query)) return;
+                    loadingMessages = false;
+                    if (!next) {
+                        messages.clear();
                     }
+                    if (res instanceof TLRPC.messages_Messages) {
+                        TLRPC.messages_Messages response = (TLRPC.messages_Messages) res;
+                        MessagesStorage.getInstance(currentAccount).putUsersAndChats(response.users, response.chats, true, true);
+                        MessagesController.getInstance(currentAccount).putUsers(response.users, false);
+                        MessagesController.getInstance(currentAccount).putChats(response.chats, false);
 
-                    hasMore = response instanceof TLRPC.TL_messages_messagesSlice;
-                    allCount = Math.max(messages.size(), response.count);
-                    nextRate = response.next_rate;
-                }
-                update(true);
-            }));
-        }, next ? 800 : 0);
+                        for (TLRPC.Message message : response.messages) {
+                            MessageObject messageObject = new MessageObject(currentAccount, message, false, true);
+                            if (MessageFilterHelper.shouldAbsolutelyBlockMessage(messageObject)) {
+                                continue;
+                            }
+                            messageObject.setQuery(query);
+                            messages.add(messageObject);
+                        }
+
+                        hasMore = response instanceof TLRPC.TL_messages_messagesSlice;
+                        allCount = Math.max(messages.size(), response.count);
+                        nextRate = response.next_rate;
+                    }
+                    update(true);
+                }));
+            }, next ? 800 : 0);
+        }
 
         if (!next) {
             loadingChannels = true;
@@ -285,7 +299,7 @@ public class DialogsChannelsAdapter extends UniversalAdapter {
                 searchRecommendedChannels.clear();
                 String q = this.query.toLowerCase(), qT = AndroidUtilities.translitSafe(q);
                 MessagesController.ChannelRecommendations recommendations = MessagesController.getInstance(currentAccount).getCachedChannelRecommendations(0);
-                if (recommendations != null && !recommendations.chats.isEmpty()) {
+                if (!NekoConfig.disableGlobalSearch && recommendations != null && !recommendations.chats.isEmpty()) {
                     for (TLObject obj : recommendations.chats) {
                         if (obj instanceof TLRPC.Chat) {
                             final TLRPC.Chat chat = (TLRPC.Chat) obj;
@@ -309,7 +323,7 @@ public class DialogsChannelsAdapter extends UniversalAdapter {
                 }
 
                 searchChannels.clear();
-                if (response != null) {
+                if (!NekoConfig.disableGlobalSearch && response != null) {
                     for (TLRPC.Peer peer : response.results) {
                         if (!(peer instanceof TLRPC.TL_peerChannel)) continue;
                         TLRPC.Chat channel = MessagesController.getInstance(currentAccount).getChat(peer.channel_id);

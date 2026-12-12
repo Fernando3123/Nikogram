@@ -9,10 +9,8 @@ jobs:
   build:
     uses: ./.github/workflows/build.yml
     secrets: inherit
-    permissions:
-      id-token: write
-      attestations: write
-      artifact-metadata: write
+    with:
+      build_type: release
   release:
     needs:
       - build
@@ -33,13 +31,3 @@ jobs:
         with:
           files: |
             apk/**/*.apk
-            bundle/**/*.aab
-
-      - name: Upload to Telegram
-        uses: nekogram/upload-with-mtcute@96ee056904a52e61d73e87d8a82f800219c4fc2c
-        with:
-          api-id: ${{ secrets.API_ID }}
-          api-hash: ${{ secrets.API_HASH }}
-          bot-token: ${{ secrets.RELEASE_BOT_TOKEN }}
-          chat-id: ${{ secrets.RELEASE_CHANNEL_ID }}
-          files: apk/**/*.apk
