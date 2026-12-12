@@ -14,14 +14,18 @@ dependencies {
     baselineProfile project(':baselineprofile')
 }
 
+def sentryAuthToken = System.getenv('SENTRY_AUTH_TOKEN')
+def hasSentryConfig = project.rootProject.file('sentry.properties').exists() ||
+        (sentryAuthToken != null && !sentryAuthToken.isEmpty())
+
 sentry {
-    uploadNativeSymbols = true
-    includeSourceContext = true
+    uploadNativeSymbols = hasSentryConfig
+    includeSourceContext = hasSentryConfig
     additionalSourceDirsForSourceContext = [ '../TMessagesProj/src/main/java' ]
     autoInstallation {
         enabled = false
     }
-    ignoredBuildTypes = ["debug"]
+    ignoredBuildTypes = hasSentryConfig ? ["debug"] : ["debug", "release"]
 }
 
 android {
