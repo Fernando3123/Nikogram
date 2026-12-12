@@ -119,9 +119,7 @@ jobs:
           if [ -n "$SENTRY_DSN" ]; then
             echo "sentryDsn=$SENTRY_DSN" >> local.properties
           fi
-          if [ -n "$MAPS_API_KEY" ]; then
-            echo "mapsApiKey=$MAPS_API_KEY" >> local.properties
-          fi
+          echo "mapsApiKey=$MAPS_API_KEY" >> local.properties
 
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             echo "$GOOGLE_SERVICES_JSON" | base64 --decode > TMessagesProj_App/google-services.json
